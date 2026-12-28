@@ -585,6 +585,8 @@ export function App() {
   const [groupOpen, setGroupOpen] = useState(false);
   const handleOpenGroup = useCallback(() => setGroupOpen(true), []);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [mobileWorkshopOpen, setMobileWorkshopOpen] = useState(false);
+  const closeMobileWorkshop = useCallback(() => setMobileWorkshopOpen(false), []);
   const [manualShare, setManualShare] = useState<{ url: string; title: string; note?: string } | null>(null);
   const handleOpenTools = useCallback(() => {
     setToolsOpen(true);
@@ -912,6 +914,7 @@ export function App() {
     setRegionFeedbackOpen(false);
     setMobileSheet(null);
     setToolsOpen(false);
+    setMobileWorkshopOpen(false);
     setGroupOpen(false);
   }, []);
   const handleExitHoloCard = useCallback(() => {
@@ -1627,7 +1630,10 @@ export function App() {
           setTrackingMode('cursor');
         }
       }
-      if (!e.matches) setMobileSheet(null);
+      if (!e.matches) {
+        setMobileSheet(null);
+        setMobileWorkshopOpen(false);
+      }
       reframe();
     };
     mq.addEventListener('change', onChange);
@@ -5642,7 +5648,7 @@ export function App() {
         >
         <MobileChrome
           key={mobileStudioChromeLoader.getAttempt()}
-          quickActions={quickActions}
+          onSearch={handleOpenCommandPalette}
           revealGroup={parameterTarget?.group}
           activeCharacterId={activePack.id}
           onSelectCharacter={handleSelectCharacter}
@@ -5665,10 +5671,6 @@ export function App() {
           gyroActive={gyroActive}
           onResetView={handleResetView}
           onOpenTools={handleOpenTools}
-          holoCardOpen={holoCardOpen}
-          onToggleHoloCard={handleToggleHoloCard}
-          sarCardOpen={sarCardOpen}
-          onToggleSarCard={handleToggleSarCard}
           activeExpressionId={activeExpressionId}
           onSelectExpression={handleSelectExpression}
           extraExpressions={activePack.expressions}
@@ -5719,6 +5721,7 @@ export function App() {
           cubismExportBusy={cubismExportBusy}
         />
         </LazyChunkBoundary>
+        {mobileWorkshopOpen && <WorkshopShelf placement="mobile" onClose={closeMobileWorkshop} />}
         </div>
         );
       })()}
@@ -6539,6 +6542,10 @@ export function App() {
             onExport={handleExportLook} onImport={handleImportLook}
             onTheme={handleToggleTheme} onHide={handleToggleChrome}
             onTour={handleReplayTour}
+            onHoloCard={handleToggleHoloCard} onSarCard={handleToggleSarCard}
+            onWorkshop={() => { setMobileSheet(null); setMobileWorkshopOpen(true); }}
+            onFeedback={handleFeedbackAction} feedbackCount={regionFeedbackCount}
+            onSource={handleSourceOpen} onOpenGroup={handleOpenGroup}
             onClose={() => setToolsOpen(false)}
           />
         </Suspense>
