@@ -1388,3 +1388,46 @@ test('auditRigDirectory rejects pre-strip unsafe paths and symlink escapes', asy
     fs.rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test('reveal CLI distinguishes missing backing, covered pixels and inconclusive shifts', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rig-reveal-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  makeCleanSyntheticRigFixture(dir);
+  const revealPath = path.join(dir, 'reveal.json');
+  // Jacket starts at x=86 and ends at x=170. Body covers [88,168).
+  const rule = { top: 'jacket_torso', backing: 'body_inner', region: [86, 140, 170, 142] };
+  fs.writeFileSync(revealPath, JSON.stringify([{ ...rule, offsets: [[3, 0], [-3, 0], [0, 1]] }]));
+  const cli = fileURLToPath(new URL('../scripts/rigkit/audit-layers.mjs', import.meta.url));
+  const result = JSON.parse(execFileSync(process.execPath, [cli, dir, '--json', '--reveal', revealPath]));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.metrics.reveals[0].probes, [
+    { offset: [3, 0], exposedPx: 6, gapPx: 4, gapRect: [86, 140, 88, 142] },
+    { offset: [-3, 0], exposedPx: 6, gapPx: 4, gapRect: [168, 140, 170, 142] },
+    { offset: [0, 1], exposedPx: 0, gapPx: 0, gapRect: null },
+  ]);
+  assert.ok(result.notes.some((note) => note.includes('inconclusive')));
+  assert.equal(auditRigDirectory(dir).metrics.reveals, undefined);
+
+  // At 2x density, only the six pixel centers under the left strip have backing.
+  const base = makePng(192, 280, (x, y) => [
+    100, 100, 100, [13, 15, 17].includes(x) && [41, 43].includes(y) ? 160 : 0,
+  ]);
+  fs.writeFileSync(path.join(dir, 'parts/body_inner.png'), PNG.sync.write(base));
+  const covered = auditRigDirectory(dir, { revealPath });
+  assert.deepEqual(covered.metrics.reveals[0].probes[0],
+    { offset: [3, 0], exposedPx: 6, gapPx: 0, gapRect: null });
+
+  base.data[(43 * base.width + 17) * 4 + 3] = 159;
+  fs.writeFileSync(path.join(dir, 'parts/body_inner.png'), PNG.sync.write(base));
+  const hole = auditRigDirectory(dir, { revealPath });
+  assert.deepEqual(hole.metrics.reveals[0].probes[0],
+    { offset: [3, 0], exposedPx: 6, gapPx: 1, gapRect: [88, 141, 89, 142] });
+
+  for (const invalid of [[], [{ ...rule, offsets: [[0, 0]] }],
+    [{ ...rule, offsets: [[1, 0]], region: [0, 0, 1, 1] }],
+    [{ ...rule, offsets: [[1, 0]], backing: 'prop_badge_L' }]]) {
+    fs.writeFileSync(revealPath, JSON.stringify(invalid));
+    const audit = auditRigDirectory(dir, { revealPath });
+    assert.ok(audit.errors.some((error) => error.code === 'INVALID_REVEAL'));
+  }
+});
