@@ -93,6 +93,20 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+const OPPOSITE_SIDE: Record<TooltipSide, TooltipSide> = {
+  top: 'bottom',
+  bottom: 'top',
+  left: 'right',
+  right: 'left',
+};
+
+const PERPENDICULAR_SIDES: Record<TooltipSide, readonly [TooltipSide, TooltipSide]> = {
+  top: ['right', 'left'],
+  bottom: ['right', 'left'],
+  left: ['top', 'bottom'],
+  right: ['top', 'bottom'],
+};
+
 export function computeTooltipPosition({
   anchor,
   tooltipWidth,
@@ -123,25 +137,19 @@ export function computeTooltipPosition({
     left: neededH,
     right: neededH,
   };
-  const opposite: Record<TooltipSide, TooltipSide> = {
-    top: 'bottom',
-    bottom: 'top',
-    left: 'right',
-    right: 'left',
-  };
-  const perpendicular: Record<TooltipSide, TooltipSide[]> = {
-    top: ['right', 'left'],
-    bottom: ['right', 'left'],
-    left: ['top', 'bottom'],
-    right: ['top', 'bottom'],
-  };
 
   let side: TooltipSide = preferredSide;
   if (available[side] < required[side]) {
-    const candidates = [opposite[preferredSide], ...perpendicular[preferredSide]];
-    side = candidates.find((candidate) => available[candidate] >= required[candidate]) ?? preferredSide;
-    if (side === preferredSide && available[opposite[preferredSide]] > available[preferredSide]) {
-      side = opposite[preferredSide];
+    const opposite = OPPOSITE_SIDE[preferredSide];
+    const [perpFirst, perpSecond] = PERPENDICULAR_SIDES[preferredSide];
+    if (available[opposite] >= required[opposite]) {
+      side = opposite;
+    } else if (available[perpFirst] >= required[perpFirst]) {
+      side = perpFirst;
+    } else if (available[perpSecond] >= required[perpSecond]) {
+      side = perpSecond;
+    } else if (available[opposite] > available[preferredSide]) {
+      side = opposite;
     }
   }
 
