@@ -111,22 +111,37 @@ export function computeTooltipPosition({
   const neededV = tooltipHeight + offset;
   const neededH = tooltipWidth + offset;
 
+  const available: Record<TooltipSide, number> = {
+    top: spaceAbove,
+    bottom: spaceBelow,
+    left: spaceLeft,
+    right: spaceRight,
+  };
+  const required: Record<TooltipSide, number> = {
+    top: neededV,
+    bottom: neededV,
+    left: neededH,
+    right: neededH,
+  };
+  const opposite: Record<TooltipSide, TooltipSide> = {
+    top: 'bottom',
+    bottom: 'top',
+    left: 'right',
+    right: 'left',
+  };
+  const perpendicular: Record<TooltipSide, TooltipSide[]> = {
+    top: ['right', 'left'],
+    bottom: ['right', 'left'],
+    left: ['top', 'bottom'],
+    right: ['top', 'bottom'],
+  };
+
   let side: TooltipSide = preferredSide;
-  if (preferredSide === 'top') {
-    if (spaceAbove < neededV && spaceBelow > spaceAbove) {
-      side = 'bottom';
-    }
-  } else if (preferredSide === 'bottom') {
-    if (spaceBelow < neededV && spaceAbove > spaceBelow) {
-      side = 'top';
-    }
-  } else if (preferredSide === 'left') {
-    if (spaceLeft < neededH && spaceRight > spaceLeft) {
-      side = 'right';
-    }
-  } else if (preferredSide === 'right') {
-    if (spaceRight < neededH && spaceLeft > spaceRight) {
-      side = 'left';
+  if (available[side] < required[side]) {
+    const candidates = [opposite[preferredSide], ...perpendicular[preferredSide]];
+    side = candidates.find((candidate) => available[candidate] >= required[candidate]) ?? preferredSide;
+    if (side === preferredSide && available[opposite[preferredSide]] > available[preferredSide]) {
+      side = opposite[preferredSide];
     }
   }
 

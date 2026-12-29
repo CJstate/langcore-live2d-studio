@@ -389,3 +389,17 @@ test('controller handles focus-visible, Escape dismiss, aria-haspopup suppressio
   assert.ok(TOOLTIP_OPEN_DELAY_MS >= 250 && TOOLTIP_OPEN_DELAY_MS <= 300);
   assert.ok(TOOLTIP_SKIP_WINDOW_MS >= 350 && TOOLTIP_SKIP_WINDOW_MS <= 400);
 });
+
+test('computeTooltipPosition uses a horizontal side when neither top nor bottom fits', () => {
+  const pos = computeTooltipPosition({
+    anchor: { left: 111, top: 31, right: 187, bottom: 79, width: 76, height: 48 },
+    tooltipWidth: 120,
+    tooltipHeight: 28,
+    viewportWidth: 620,
+    viewportHeight: 110,
+    preferredSide: 'top',
+  });
+  assert.equal(pos.side, 'right');
+  assert.equal(pos.x, 195);
+  assert.equal(pos.y, 41);
+});
